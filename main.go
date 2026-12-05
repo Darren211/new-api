@@ -212,15 +212,24 @@ func main() {
 	}
 
 	// Initialize HTTP server
+	traceWriter := service.NewRequestTraceWriter()
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := traceWriter.Shutdown(ctx); err != nil {
+			common.SysError("request trace writer shutdown timed out")
+		}
+	}()
 	server := gin.New()
 	if err := middleware.ConfigureTrustedProxies(server); err != nil {
 		common.FatalLog(common.LogText("failed to configure trusted proxies: %s", err.Error()))
 		return
 	}
-	server.Use(middleware.PanicRecover())
 	// This will cause SSE not to work!!!
 	//server.Use(gzip.Gzip(gzip.DefaultCompression))
 	server.Use(middleware.RequestId())
+	server.Use(middleware.RequestTrace(traceWriter))
+	server.Use(middleware.PanicRecover())
 	server.Use(middleware.Version())
 	server.Use(middleware.I18n())
 	middleware.SetUpLogger(server)
@@ -411,6 +420,7 @@ func InitResources() error {
 	}
 
 	service.StartAuthArtifactCleanup()
+	service.StartRequestTraceCleanup()
 
 	return nil
 }

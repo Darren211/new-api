@@ -1,0 +1,20 @@
+FROM golang:1.26.10-alpine AS builder
+ENV CGO_ENABLED=0 GOWORK=off
+WORKDIR /build
+COPY go.mod go.sum ./
+COPY relaykit/go.mod ./relaykit/go.mod
+COPY tokenkit/go.mod ./tokenkit/go.mod
+COPY pluginkit/go.mod ./pluginkit/go.mod
+RUN go mod download
+COPY . .
+RUN go build -trimpath -ldflags='-s -w' -o /mock-upstream ./cmd/mock-upstream
+
+FROM debian:bookworm-slim
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates tzdata wget \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /mock-upstream /mock-upstream
+COPY LICENSE NOTICE THIRD-PARTY-LICENSES.md /licenses/
+EXPOSE 3200
+ENTRYPOINT ["/mock-upstream"]
+CMD ["-listen", "0.0.0.0:3200"]

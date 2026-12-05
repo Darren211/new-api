@@ -15,6 +15,7 @@ import (
 	common2 "github.com/QuantumNous/new-api/common"
 	appconstant "github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/logger"
+	"github.com/QuantumNous/new-api/pkg/requesttrace"
 	"github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relay/helper"
@@ -545,6 +546,13 @@ func doRequest(c *gin.Context, req *http.Request, info *common.RelayInfo) (*http
 	// still reuses its transport and connection pools, including HTTP/2's
 	// transparent stream retries.
 	relayClient := *client
+	if trace := requesttrace.FromContext(c.Request.Context()); trace != nil {
+		base := relayClient.Transport
+		if base == nil {
+			base = http.DefaultTransport
+		}
+		relayClient.Transport = requesttrace.Transport{Base: base, Trace: trace, ChannelID: info.ChannelId}
+	}
 	relayClient.CheckRedirect = keepUpstreamRedirectResponse
 	if common2.DebugEnabled && req != nil && req.URL != nil {
 		policy := service.NormalizeHTTPTransportPolicy(info.ChannelSetting)

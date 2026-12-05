@@ -60,6 +60,12 @@ import type {
 
 const route = getRouteApi('/_authenticated/dashboard/$section')
 
+const LazyRequestTraceMonitor = lazy(() =>
+  import('@/features/request-traces').then((module) => ({
+    default: module.RequestTraceMonitor,
+  }))
+)
+
 const LOG_STAT_CARD_FALLBACK_KEYS = [
   'count',
   'quota',
@@ -182,6 +188,7 @@ function PerformanceOverviewFallback() {
 }
 
 const SECTION_META: Record<DashboardSectionId, { titleKey: string }> = {
+  errors: { titleKey: 'Error monitoring' },
   overview: {
     titleKey: 'Overview',
   },
@@ -253,7 +260,9 @@ export function Dashboard() {
   const visibleSections = useMemo(
     () =>
       DASHBOARD_SECTION_IDS.filter(
-        (section) => section !== 'overview' && (section !== 'users' || isAdmin)
+        (section) =>
+          section !== 'overview' &&
+          (!['users', 'errors'].includes(section) || isAdmin)
       ),
     [isAdmin]
   )
@@ -405,6 +414,11 @@ export function Dashboard() {
                 />
               </Suspense>
             </FadeIn>
+          )}
+          {activeSection === 'errors' && (
+            <Suspense fallback={<ModelChartsFallback />}>
+              <LazyRequestTraceMonitor />
+            </Suspense>
           )}
           {activeSection === 'flow' && (
             <FadeIn>

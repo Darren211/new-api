@@ -340,6 +340,8 @@ func migrateDB() error {
 	}
 
 	err := DB.AutoMigrate(
+		&RequestTrace{},
+		&RequestTraceData{},
 		&Channel{},
 		&Token{},
 		&User{},
